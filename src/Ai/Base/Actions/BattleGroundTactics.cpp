@@ -100,6 +100,8 @@ Position const AV_MINE_NORTH_2 = {966.362f, -446.570f, 56.641f, 0.0f};
 Position const AV_MINE_NORTH_3 = {952.081f, -335.073f, 63.579f, 0.0f};
 Position const EY_WAITING_POS_HORDE = {1809.102f, 1540.854f, 1267.142f, 0.0f};
 Position const EY_WAITING_POS_ALLIANCE = {2523.827f, 1596.915f, 1270.204f, 0.0f};
+Position const EY_JUMP_LANDING_HORDE = {1849.041f, 1518.884f, 1223.624f, 0.0f};
+Position const EY_JUMP_LANDING_ALLIANCE = {2475.926f, 1619.658f, 1218.706f, 0.0f};
 Position const EY_FLAG_RETURN_POS_RETREAT_HORDE = {1885.529f, 1532.157f, 1200.635f, 0.0f};
 Position const EY_FLAG_RETURN_POS_RETREAT_ALLIANCE = {2452.253f, 1602.356f, 1203.617f, 0.0f};
 Position const EY_GY_CAMPING_HORDE = {1874.854f, 1530.405f, 1207.432f, 0.0f};
@@ -1621,14 +1623,14 @@ bool BGTactics::eyJumpDown()
         {1838.007f, 1539.856f, 1253.383f},
         {1846.264f, 1535.062f, 1240.796f},
         {1849.813f, 1527.303f, 1237.262f},
-        {1849.041f, 1518.884f, 1223.624f},
+        EY_JUMP_LANDING_HORDE,
     };
     Position const allianceJumpPositions[] = {
         EY_WAITING_POS_ALLIANCE,
         {2492.955f, 1597.769f, 1254.828f},
         {2484.601f, 1598.209f, 1244.344f},
         {2478.424f, 1609.539f, 1238.651f},
-        {2475.926f, 1619.658f, 1218.706f},
+        EY_JUMP_LANDING_ALLIANCE,
     };
     Position const* positons = bot->GetTeamId() == TEAM_HORDE ? hordeJumpPositions : allianceJumpPositions;
     {
@@ -5521,6 +5523,10 @@ bool BgFollowObjectiveAction::TakeBanner()
 // The start platform in Eye of the Storm has no route to the ground: players jump down.
 bool BgFollowObjectiveAction::LeaveStartPlatform()
 {
+    // Follow must not replace a walk or a jump between two points of the route.
+    if (_leavingPlatform && !bot->movespline->Finalized())
+        return true;
+
     constexpr float masterBelow = 10.0f;
     Player* master = botAI->GetMaster();
     if (!master || bot->GetPositionZ() - master->GetPositionZ() < masterBelow)
@@ -5529,19 +5535,14 @@ bool BgFollowObjectiveAction::LeaveStartPlatform()
         return false;
     }
 
-    // Follow must not replace a walk or a jump between two points of the route.
-    if (_leavingPlatform && !bot->movespline->Finalized())
-        return true;
-
     _leavingPlatform = BGTactics(botAI, "leave start platform").eyJumpDown();
     if (_leavingPlatform)
         return true;
 
     // Follow can put the bot on a ledge beside the route: jump from there to the end of the route.
-    constexpr float platformRadius = 45.0f;
+    constexpr float platformRadius = 50.0f;
     constexpr float aboveLanding = 5.0f;
-    Position const landing = bot->GetTeamId() == TEAM_HORDE ? Position(1849.041f, 1518.884f, 1223.624f)
-                                                            : Position(2475.926f, 1619.658f, 1218.706f);
+    Position const& landing = bot->GetTeamId() == TEAM_HORDE ? EY_JUMP_LANDING_HORDE : EY_JUMP_LANDING_ALLIANCE;
     if (bot->GetPositionZ() - landing.GetPositionZ() < aboveLanding || bot->GetExactDist(&landing) > platformRadius)
         return false;
 
