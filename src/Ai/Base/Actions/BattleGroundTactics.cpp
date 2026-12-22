@@ -24,8 +24,10 @@
 #include "Event.h"
 #include "GameGraveyard.h"
 #include "GameObject.h"
+#include "Group.h"
 #include "IVMapMgr.h"
 #include "LastMovementValue.h"
+#include "ObjectMgr.h"
 #include "PathGenerator.h"
 #include "PerfMonitor.h"
 #include "Playerbots.h"
@@ -5406,4 +5408,154 @@ bool ArenaTactics::moveToCenter(Battleground* bg)
     }
 
     return true;
+}
+
+bool BgFollowObjectiveAction::isUseful()
+{
+    if (!bot->IsAlive() || !botAI->HasGameClientMaster() || !botAI->HasStrategy("follow", BOT_STATE_NON_COMBAT))
+        return false;
+
+    Battleground* bg = bot->GetBattleground();
+    if (!bg || bg->GetStatus() != STATUS_IN_PROGRESS || botAI->GetMaster()->GetBattleground() != bg)
+        return false;
+
+    BattlegroundTypeId const bgType = bg->GetBgTypeID(true);
+    return bgType == BATTLEGROUND_AV || bgType == BATTLEGROUND_EY;
+}
+
+bool BgFollowObjectiveAction::Execute(Event /*event*/)
+{
+    Battleground* bg = bot->GetBattleground();
+    if (!bg)
+        return false;
+
+    if (bg->GetBgTypeID(true) == BATTLEGROUND_AV)
+        return TakeBanner();
+
+    return ScoreFlag() || LeaveStartPlatform();
+}
+
+bool BgFollowObjectiveAction::TakeBanner()
+{
+    // The cast takes 10 s: a bot must not stay behind while its player rides past.
+    Player* master = botAI->GetMaster();
+    if (bot->IsInCombat() || !master || master->isMoving())
+        return false;
+
+    static constexpr float masterBannerRange = 20.0f;
+    static constexpr float botBannerRange = 10.0f;
+
+    GameObject* banner = nullptr;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "nearest game objects"))
+    {
+        GameObject* go = botAI->GetGameObject(guid);
+        if (go && std::find(vFlagsAV.begin(), vFlagsAV.end(), go->GetEntry()) != vFlagsAV.end() && go->isSpawned() &&
+            go->GetGoState() == GO_STATE_READY && bot->CanUseBattlegroundObject(go) &&
+            bot->IsWithinDistInMap(go, botBannerRange) && master->IsWithinDistInMap(go, masterBannerRange))
+        {
+            banner = go;
+            break;
+        }
+    }
+
+    if (!banner)
+        return false;
+
+    // Only one caster per banner. A player farther away casts at a different one.
+    auto isCapturing = [banner](Player* player)
+    {
+        if (!player->IsWithinDistInMap(banner, botBannerRange))
+            return false;
+
+        for (CurrentSpellTypes const type : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
+        {
+            Spell* spell = player->GetCurrentSpell(type);
+            if (spell && spell->m_spellInfo && spell->m_spellInfo->Id == SPELL_CAPTURE_BANNER)
+                return true;
+        }
+
+        return false;
+    };
+
+    if (isCapturing(master))
+        return false;
+
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource(); member && isCapturing(member))
+                return false;
+
+    // Distance 0 is inside the flag pole, where the capture must not start.
+    float const distance = bot->GetDistance(banner);
+    if (distance == 0.0f || distance > INTERACTION_DISTANCE)
+    {
+        float const offset = bot->GetObjectSize() + banner->GetObjectSize() + 0.1f;
+        float const angle = banner->GetAbsoluteAngle(bot);
+        return MoveTo(bot->GetMapId(), banner->GetPositionX() + offset * std::cos(angle),
+                      banner->GetPositionY() + offset * std::sin(angle), banner->GetPositionZ());
+    }
+
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_CAPTURE_BANNER);
+    if (!spellInfo)
+        return false;
+
+    if (bot->IsMounted())
+        bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
+
+    if (bot->IsInDisallowedMountForm())
+        bot->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
+
+    if (bot->isMoving())
+        bot->StopMoving();
+
+    Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
+    spell->m_targets.SetGOTarget(banner);
+    if (spell->prepare(&spell->m_targets) != SPELL_CAST_OK)
+        return false;
+
+    botAI->WaitForSpellCast(spell);
+    return true;
+}
+
+// The start platform in Eye of the Storm has no route to the ground: players jump down.
+bool BgFollowObjectiveAction::LeaveStartPlatform()
+{
+    constexpr float masterBelow = 10.0f;
+    Player* master = botAI->GetMaster();
+    if (!master || bot->GetPositionZ() - master->GetPositionZ() < masterBelow)
+        return false;
+
+    return BGTactics(botAI, "leave start platform").eyJumpDown();
+}
+
+bool BgFollowObjectiveAction::ScoreFlag()
+{
+    if (!bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL))
+        return false;
+
+    constexpr float triggerApproachRange = 8.0f;
+    BattlegroundEY* eyeBg = static_cast<BattlegroundEY*>(bot->GetBattleground());
+
+    for (auto const& [nodeId, _, areaTriggerId] : EY_AttackObjectives)
+    {
+        if (eyeBg->GetCapturePointInfo(nodeId)._ownerTeamId != bot->GetTeamId())
+            continue;
+
+        AreaTrigger const* areaTrigger = sObjectMgr->GetAreaTrigger(areaTriggerId);
+        if (!areaTrigger)
+            continue;
+
+        if (bot->IsInAreaTriggerRadius(areaTrigger))
+        {
+            WorldPacket data(CMSG_AREATRIGGER);
+            data << uint32(areaTriggerId);
+            bot->GetSession()->HandleAreaTriggerOpcode(data);
+            return true;
+        }
+
+        if (bot->GetExactDist(areaTrigger->x, areaTrigger->y, areaTrigger->z) <= triggerApproachRange)
+            return MoveTo(bot->GetMapId(), areaTrigger->x, areaTrigger->y, areaTrigger->z);
+    }
+
+    return false;
 }

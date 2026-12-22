@@ -179,6 +179,7 @@ private:
     bool startNewPathFree(std::vector<BattleBotPath*> const& vPaths);
     bool resetObjective();
     WsgJumpResult WsJumpDown();
+    friend class BgFollowObjectiveAction;
     bool eyJumpDown();
     bool atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<uint32> const& vFlagIds);
     bool flagTaken();
@@ -291,6 +292,21 @@ public:
 
 private:
     bool moveToCenter(Battleground* bg);
+};
+
+// Not a BGTactics, so what blocks battleground tactics for a following bot does not block this.
+class BgFollowObjectiveAction : public MovementAction
+{
+public:
+    BgFollowObjectiveAction(PlayerbotAI* botAI) : MovementAction(botAI, "bg follow objective") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+
+private:
+    bool TakeBanner();
+    bool ScoreFlag();
+    bool LeaveStartPlatform();
 };
 
 #endif

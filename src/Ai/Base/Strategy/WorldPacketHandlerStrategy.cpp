@@ -54,6 +54,8 @@ void WorldPacketHandlerStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     triggers.push_back(new TriggerNode("arena team invite", { NextAction("arena team accept", relevance) }));
     //triggers.push_back(new TriggerNode("no non bot players around", { NextAction("delay", relevance) }));
     triggers.push_back(new TriggerNode("bg status", { NextAction("bg status", relevance) }));
+    // Here, not in a battleground strategy: a bot told to follow may have none.
+    triggers.push_back(new TriggerNode("bg active", { NextAction("bg follow objective", ACTION_EMERGENCY) }));
     triggers.push_back(new TriggerNode("xpgain", { NextAction("xp gain", relevance) }));
     triggers.push_back(
         new TriggerNode("levelup", { NextAction("auto maintenance on levelup", relevance + 3) }));

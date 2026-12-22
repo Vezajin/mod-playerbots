@@ -230,6 +230,7 @@ public:
         creators["bg use buff"] = &ActionContext::bg_use_buff;
         creators["attack enemy flag carrier"] = &ActionContext::attack_enemy_fc;
         creators["bg check flag"] = &ActionContext::bg_check_flag;
+        creators["bg follow objective"] = &ActionContext::bg_follow_objective;
 
         // Vehicles
         creators["enter vehicle"] = &ActionContext::enter_vehicle;
@@ -441,6 +442,7 @@ private:
     static Action* attack_enemy_fc(PlayerbotAI* botAI) { return new AttackEnemyFlagCarrierAction(botAI); }
     static Action* bg_use_buff(PlayerbotAI* botAI) { return new BGTactics(botAI, "use buff"); }
     static Action* bg_check_flag(PlayerbotAI* botAI) { return new BGTactics(botAI, "check flag"); }
+    static Action* bg_follow_objective(PlayerbotAI* botAI) { return new BgFollowObjectiveAction(botAI); }
 
     // Vehicles
     static Action* enter_vehicle(PlayerbotAI* botAI) { return new EnterVehicleAction(botAI); }
