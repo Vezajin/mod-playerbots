@@ -307,6 +307,8 @@ private:
     bool TakeBanner();
     bool ScoreFlag();
     bool LeaveStartPlatform();
+
+    bool _leavingPlatform = false;
 };
 
 #endif

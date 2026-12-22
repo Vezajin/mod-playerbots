@@ -27,6 +27,7 @@
 #include "Group.h"
 #include "IVMapMgr.h"
 #include "LastMovementValue.h"
+#include "MoveSpline.h"
 #include "ObjectMgr.h"
 #include "PathGenerator.h"
 #include "PerfMonitor.h"
@@ -5523,9 +5524,17 @@ bool BgFollowObjectiveAction::LeaveStartPlatform()
     constexpr float masterBelow = 10.0f;
     Player* master = botAI->GetMaster();
     if (!master || bot->GetPositionZ() - master->GetPositionZ() < masterBelow)
+    {
+        _leavingPlatform = false;
         return false;
+    }
 
-    return BGTactics(botAI, "leave start platform").eyJumpDown();
+    // Follow must not replace a walk or a jump between two points of the route.
+    if (_leavingPlatform && !bot->movespline->Finalized())
+        return true;
+
+    _leavingPlatform = BGTactics(botAI, "leave start platform").eyJumpDown();
+    return _leavingPlatform;
 }
 
 bool BgFollowObjectiveAction::ScoreFlag()
