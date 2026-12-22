@@ -5534,6 +5534,18 @@ bool BgFollowObjectiveAction::LeaveStartPlatform()
         return true;
 
     _leavingPlatform = BGTactics(botAI, "leave start platform").eyJumpDown();
+    if (_leavingPlatform)
+        return true;
+
+    // Follow can put the bot on a ledge beside the route: jump from there to the end of the route.
+    constexpr float platformRadius = 45.0f;
+    constexpr float aboveLanding = 5.0f;
+    Position const landing = bot->GetTeamId() == TEAM_HORDE ? Position(1849.041f, 1518.884f, 1223.624f)
+                                                            : Position(2475.926f, 1619.658f, 1218.706f);
+    if (bot->GetPositionZ() - landing.GetPositionZ() < aboveLanding || bot->GetExactDist(&landing) > platformRadius)
+        return false;
+
+    _leavingPlatform = JumpTo(bot->GetMapId(), landing.GetPositionX(), landing.GetPositionY(), landing.GetPositionZ());
     return _leavingPlatform;
 }
 
