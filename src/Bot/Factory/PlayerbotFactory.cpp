@@ -4956,7 +4956,12 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     bot->SendTalentsInfoData(false);
 }
 
-void PlayerbotFactory::CancelAuras() { bot->RemoveAllAuras(); }
+void PlayerbotFactory::CancelAuras()
+{
+    // Talents and gear the bot keeps are not applied again, so their passive auras must stay.
+    bot->RemoveAppliedAuras([](AuraApplication const* aurApp) { return !aurApp->GetBase()->IsPassive(); });
+    bot->RemoveOwnedAuras([](Aura const* aura) { return !aura->IsPassive(); });
+}
 
 void PlayerbotFactory::InitInventory()
 {
