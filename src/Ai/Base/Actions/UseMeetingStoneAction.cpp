@@ -227,10 +227,11 @@ bool SummonAction::Teleport(Player* summoner, Player* player, bool preserveAuras
                     bot->SpawnCorpseBones();
                     botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                         "meeting_stone_revived", "I live, again!", {}));
+                    botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets")->Reset();
                 }
 
-                // A summoned bot drops its attack order, or it goes back to the target.
-                if (player == bot)
+                // A tank keeps its attack order out of sight, so drop it or the tank goes back.
+                if (player == bot && PlayerbotAI::IsTank(bot))
                     botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets")->Reset();
 
                 player->GetMotionMaster()->Clear();
