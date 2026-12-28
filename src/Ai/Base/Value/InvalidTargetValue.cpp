@@ -9,6 +9,7 @@
 #include "Playerbots.h"
 #include "PvpValues.h"
 #include "Unit.h"
+#include <algorithm>
 
 bool InvalidTargetValue::Calculate()
 {
@@ -28,8 +29,20 @@ bool InvalidTargetValue::Calculate()
                (target->IsCharmed() && target->IsPlayer() &&  // only a mind-controlled teammate is off limits
                 target->ToPlayer()->GetTeamId(true) == bot->GetTeamId(true)) ||
                target->HasFearAura() || target->HasUnitState(UNIT_STATE_ISOLATED) || target->IsFriendlyTo(bot) ||
-               !AttackersValue::IsValidTarget(target, bot);
+               !AttackersValue::IsPossibleTarget(target, bot) ||
+               (!bot->IsWithinLOSInMap(target) && !IsOrderedTankTarget(target));
     }
 
     return !target;
+}
+
+// A tank keeps its ordered target out of sight. Without this it walks back and forth where terrain hides the target.
+bool InvalidTargetValue::IsOrderedTankTarget(Unit* target)
+{
+    if (!PlayerbotAI::IsTank(bot) || botAI->HasStrategy("stay", botAI->GetState()) ||
+        !bot->IsWithinDistInMap(target, sPlayerbotAIConfig.SightDistance))
+        return false;
+
+    GuidVector const ordered = AI_VALUE(GuidVector, "prioritized targets");
+    return std::find(ordered.begin(), ordered.end(), target->GetGUID()) != ordered.end();
 }
