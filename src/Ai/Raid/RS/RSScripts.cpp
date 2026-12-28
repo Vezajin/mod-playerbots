@@ -49,7 +49,7 @@ static uint8 RsHalionReadCorporealityIndex(Creature* creature)
 class RsHalionRootScript : public AllCreatureScript
 {
 public:
-    RsHalionRootScript() : AllCreatureScript("RsHalionRootScript") { }
+    RsHalionRootScript() : AllCreatureScript("RsHalionRootScript", { ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE }) { }
 
     void OnAllCreatureUpdate(Creature* creature, uint32 ) override
     {

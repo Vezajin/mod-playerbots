@@ -381,7 +381,7 @@ public:
 class SunwellCreatureUpdateScript : public AllCreatureScript
 {
 public:
-    SunwellCreatureUpdateScript() : AllCreatureScript("SunwellCreatureUpdateScript") {}
+    SunwellCreatureUpdateScript() : AllCreatureScript("SunwellCreatureUpdateScript", { ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE, ALLCREATUREHOOK_ON_CREATURE_REMOVE_WORLD }) {}
 
     void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
     {

@@ -152,7 +152,7 @@ public:
 class IccBossStateResetScript : public AllCreatureScript
 {
 public:
-    IccBossStateResetScript() : AllCreatureScript("IccBossStateResetScript") { }
+    IccBossStateResetScript() : AllCreatureScript("IccBossStateResetScript", { ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE }) { }
 
     void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
     {

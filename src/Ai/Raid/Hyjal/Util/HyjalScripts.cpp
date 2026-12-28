@@ -98,7 +98,7 @@ class ArchimondeDoomfireTrailCreatureScript : public AllCreatureScript
 {
 public:
     ArchimondeDoomfireTrailCreatureScript()
-        : AllCreatureScript("ArchimondeDoomfireTrailCreatureScript") {}
+        : AllCreatureScript("ArchimondeDoomfireTrailCreatureScript", { ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE }) {}
 
     void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
     {
