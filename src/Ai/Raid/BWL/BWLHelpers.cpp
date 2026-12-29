@@ -879,10 +879,13 @@ namespace BlackwingLairHelpers
 
             for (size_t j = i + 1; j < wyrmguards.size(); ++j)
             {
-                // Two on one tank are held only when that tank owns both, and they stand together by design.
+                // Two on one tank are held when it owns both, or when it is a human and no bot tank owns either.
                 if (wyrmguards[j]->GetVictim() == victim)
                 {
-                    if (ownerOf(wyrmguards[i]) != tank || ownerOf(wyrmguards[j]) != tank)
+                    Player const* first = ownerOf(wyrmguards[i]);
+                    Player const* second = ownerOf(wyrmguards[j]);
+                    bool const humanHolds = !GET_PLAYERBOT_AI(tank) && !first && !second;
+                    if (!humanHolds && (first != tank || second != tank))
                         return false;
                 }
                 else if (wyrmguards[i]->GetExactDist(wyrmguards[j]) < WYRMGUARD_SPREAD_DISTANCE)
